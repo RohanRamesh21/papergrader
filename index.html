@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Exam Grader</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-graduation-cap"></i>
+                    <h1>AI Exam Grader</h1>
+                </div>
+                <p class="subtitle">Automated exam evaluation using Google Gemini AI</p>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Configuration Panel -->
+            <section class="config-panel">
+                <h2><i class="fas fa-cogs"></i> Configuration</h2>
+                <div class="config-grid">
+                    <div class="input-group">
+                        <label for="apiKey">
+                            <i class="fas fa-key"></i>
+                            Google AI Studio API Key
+                        </label>
+                        <input type="password" id="apiKey" placeholder="Enter your API key">
+                        <button type="button" id="toggleApiKey" class="toggle-password">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="scoring-config">
+                        <h3>Scoring Configuration</h3>
+                        <div class="scoring-grid">
+                            <div class="input-group">
+                                <label for="totalMarks">Total Marks</label>
+                                <input type="number" id="totalMarks" value="100" min="1" step="0.5">
+                            </div>
+                            <div class="input-group">
+                                <label for="correctMarks">Marks per Correct Answer</label>
+                                <input type="number" id="correctMarks" value="4" min="0" step="0.5">
+                            </div>
+                            <div class="input-group">
+                                <label for="wrongMarks">Negative Marking (per wrong answer)</label>
+                                <input type="number" id="wrongMarks" value="1" min="0" step="0.5">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- File Upload Section -->
+            <section class="upload-section">
+                <h2><i class="fas fa-upload"></i> Upload Question Papers</h2>
+                <div class="upload-grid">
+                    <!-- Clean Paper Upload -->
+                    <div class="upload-area" id="cleanPaperArea">
+                        <div class="upload-content">
+                            <i class="fas fa-file-image"></i>
+                            <h3>Clean Question Paper</h3>
+                            <p>Upload the unmarked answer key image</p>
+                            <input type="file" id="cleanPaper" accept="image/*" hidden>
+                            <button type="button" class="upload-btn" onclick="document.getElementById('cleanPaper').click()">
+                                Choose File
+                            </button>
+                        </div>
+                        <div class="file-info" id="cleanPaperInfo" style="display: none;">
+                            <img id="cleanPaperPreview" alt="Clean paper preview">
+                            <div class="file-details">
+                                <span class="file-name" id="cleanPaperName"></span>
+                                <button type="button" class="remove-file" onclick="removeFile('cleanPaper')">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Student Paper Upload -->
+                    <div class="upload-area" id="studentPaperArea">
+                        <div class="upload-content">
+                            <i class="fas fa-file-alt"></i>
+                            <h3>Student's Answer Paper</h3>
+                            <p>Upload the student's marked answer sheet</p>
+                            <input type="file" id="studentPaper" accept="image/*" hidden>
+                            <button type="button" class="upload-btn" onclick="document.getElementById('studentPaper').click()">
+                                Choose File
+                            </button>
+                        </div>
+                        <div class="file-info" id="studentPaperInfo" style="display: none;">
+                            <img id="studentPaperPreview" alt="Student paper preview">
+                            <div class="file-details">
+                                <span class="file-name" id="studentPaperName"></span>
+                                <button type="button" class="remove-file" onclick="removeFile('studentPaper')">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Action Section -->
+            <section class="action-section">
+                <button type="button" id="gradeButton" class="grade-btn" disabled>
+                    <i class="fas fa-calculator"></i>
+                    <span>Start Grading</span>
+                </button>
+            </section>
+
+            <!-- Progress Section -->
+            <section class="progress-section" id="progressSection" style="display: none;">
+                <div class="progress-container">
+                    <div class="progress-step" id="step1">
+                        <div class="step-indicator">
+                            <i class="fas fa-key"></i>
+                        </div>
+                        <div class="step-content">
+                            <h3>Generating Answer Key</h3>
+                            <p>Analyzing clean paper to create answer key...</p>
+                        </div>
+                        <div class="step-status">
+                            <i class="fas fa-spinner fa-spin"></i>
+                        </div>
+                    </div>
+                    
+                    <div class="progress-step" id="step2">
+                        <div class="step-indicator">
+                            <i class="fas fa-search"></i>
+                        </div>
+                        <div class="step-content">
+                            <h3>Evaluating Student Paper</h3>
+                            <p>Comparing student answers with answer key...</p>
+                        </div>
+                        <div class="step-status">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                    </div>
+                    
+                    <div class="progress-step" id="step3">
+                        <div class="step-indicator">
+                            <i class="fas fa-chart-bar"></i>
+                        </div>
+                        <div class="step-content">
+                            <h3>Calculating Results</h3>
+                            <p>Computing final scores and generating report...</p>
+                        </div>
+                        <div class="step-status">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Results Section -->
+            <section class="results-section" id="resultsSection" style="display: none;">
+                <div class="results-header">
+                    <h2><i class="fas fa-trophy"></i> Grading Results</h2>
+                    <button type="button" id="exportBtn" class="export-btn">
+                        <i class="fas fa-download"></i>
+                        Export Results
+                    </button>
+                </div>
+
+                <!-- Score Summary -->
+                <div class="score-summary">
+                    <div class="score-card main-score">
+                        <div class="score-value" id="finalScore">0</div>
+                        <div class="score-label">Final Score</div>
+                    </div>
+                    <div class="score-card">
+                        <div class="score-value correct" id="correctCount">0</div>
+                        <div class="score-label">Correct</div>
+                    </div>
+                    <div class="score-card">
+                        <div class="score-value wrong" id="wrongCount">0</div>
+                        <div class="score-label">Wrong</div>
+                    </div>
+                    <div class="score-card">
+                        <div class="score-value unanswered" id="unansweredCount">0</div>
+                        <div class="score-label">Unanswered</div>
+                    </div>
+                </div>
+
+                <!-- Answer Key Display -->
+                <div class="answer-key-section">
+                    <h3><i class="fas fa-key"></i> Generated Answer Key</h3>
+                    <div class="answer-key-display" id="answerKeyDisplay"></div>
+                </div>
+
+                <!-- Detailed Results Table -->
+                <div class="detailed-results">
+                    <h3><i class="fas fa-list"></i> Detailed Breakdown</h3>
+                    <div class="table-container">
+                        <table id="resultsTable">
+                            <thead>
+                                <tr>
+                                    <th>Question #</th>
+                                    <th>Student Answer</th>
+                                    <th>Correct Answer</th>
+                                    <th>Result</th>
+                                </tr>
+                            </thead>
+                            <tbody id="resultsTableBody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Error Modal -->
+        <div class="modal" id="errorModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3><i class="fas fa-exclamation-triangle"></i> Error</h3>
+                    <button type="button" class="close-modal" onclick="closeModal()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p id="errorMessage"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="closeModal()">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
