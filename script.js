@@ -1,7 +1,7 @@
 // Global variables
-let cleanPaperFile = null;
 let studentPaperFile = null;
-let generatedAnswerKey = '';
+let answerKeyFile = null;
+let currentAnswerKey = '';
 let evaluationResults = null;
 
 // DOM elements
@@ -11,14 +11,18 @@ const elements = {
     totalMarks: document.getElementById('totalMarks'),
     correctMarks: document.getElementById('correctMarks'),
     wrongMarks: document.getElementById('wrongMarks'),
-    cleanPaper: document.getElementById('cleanPaper'),
+    answerKeyText: document.getElementById('answerKeyText'),
+    answerKeyFile: document.getElementById('answerKeyFile'),
     studentPaper: document.getElementById('studentPaper'),
     gradeButton: document.getElementById('gradeButton'),
     progressSection: document.getElementById('progressSection'),
     resultsSection: document.getElementById('resultsSection'),
     errorModal: document.getElementById('errorModal'),
     errorMessage: document.getElementById('errorMessage'),
-    exportBtn: document.getElementById('exportBtn')
+    exportBtn: document.getElementById('exportBtn'),
+    answerKeyPreview: document.getElementById('answerKeyPreview'),
+    previewContent: document.getElementById('previewContent'),
+    previewStats: document.getElementById('previewStats')
 };
 
 // Initialize the application
@@ -33,8 +37,11 @@ function initializeEventListeners() {
     elements.toggleApiKey.addEventListener('click', toggleApiKeyVisibility);
     
     // File inputs
-    elements.cleanPaper.addEventListener('change', (e) => handleFileSelect(e, 'cleanPaper'));
+    elements.answerKeyFile.addEventListener('change', (e) => handleAnswerKeyFileSelect(e));
     elements.studentPaper.addEventListener('change', (e) => handleFileSelect(e, 'studentPaper'));
+    
+    // Answer key text input
+    elements.answerKeyText.addEventListener('input', handleAnswerKeyTextInput);
     
     // Grade button
     elements.gradeButton.addEventListener('click', startGrading);
@@ -44,9 +51,30 @@ function initializeEventListeners() {
     
     // Input validation
     elements.apiKey.addEventListener('input', validateForm);
-    elements.totalMarks.addEventListener('input', validateForm);
-    elements.correctMarks.addEventListener('input', validateForm);
-    elements.wrongMarks.addEventListener('input', validateForm);
+    elements.totalMarks.addEventListener('input', () => {
+        validateForm();
+        // If results are displayed and user changes total marks, recalculate and redisplay
+        if (evaluationResults && elements.resultsSection.style.display !== 'none') {
+            const recalculatedResults = calculateScore(evaluationResults);
+            displayResults(recalculatedResults);
+        }
+    });
+    elements.correctMarks.addEventListener('input', () => {
+        validateForm();
+        // If results are displayed and user changes marking scheme, recalculate and redisplay
+        if (evaluationResults && elements.resultsSection.style.display !== 'none') {
+            const recalculatedResults = calculateScore(evaluationResults);
+            displayResults(recalculatedResults);
+        }
+    });
+    elements.wrongMarks.addEventListener('input', () => {
+        validateForm();
+        // If results are displayed and user changes marking scheme, recalculate and redisplay
+        if (evaluationResults && elements.resultsSection.style.display !== 'none') {
+            const recalculatedResults = calculateScore(evaluationResults);
+            displayResults(recalculatedResults);
+        }
+    });
     
     // Save settings on change
     elements.apiKey.addEventListener('input', saveSettings);
@@ -89,10 +117,7 @@ function handleFileSelect(event, fileType) {
         return;
     }
     
-    if (fileType === 'cleanPaper') {
-        cleanPaperFile = file;
-        displayFilePreview(file, 'cleanPaper');
-    } else {
+    if (fileType === 'studentPaper') {
         studentPaperFile = file;
         displayFilePreview(file, 'studentPaper');
     }
@@ -100,7 +125,93 @@ function handleFileSelect(event, fileType) {
     validateForm();
 }
 
-// Display file preview
+// Handle answer key file selection
+function handleAnswerKeyFileSelect(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    // Validate file type
+    if (!file.type.match(/(text\/plain|text\/csv|application\/csv)/)) {
+        showError('Please select a valid text file (.txt or .csv).');
+        return;
+    }
+    
+    // Validate file size (max 1MB)
+    if (file.size > 1024 * 1024) {
+        showError('Answer key file size must be less than 1MB.');
+        return;
+    }
+    
+    answerKeyFile = file;
+    
+    // Read file content
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const content = e.target.result;
+        displayAnswerKeyFilePreview(file, content);
+        
+        // Parse and set answer key
+        const parsedKey = parseAnswerKeyFromText(content);
+        if (parsedKey) {
+            currentAnswerKey = parsedKey;
+            updateAnswerKeyPreview(parsedKey);
+            validateForm();
+        }
+    };
+    reader.readAsText(file);
+}
+
+// Handle answer key text input
+function handleAnswerKeyTextInput() {
+    const text = elements.answerKeyText.value.trim();
+    if (text) {
+        const parsedKey = parseAnswerKeyFromText(text);
+        if (parsedKey) {
+            currentAnswerKey = parsedKey;
+            updateAnswerKeyPreview(parsedKey);
+        } else {
+            elements.answerKeyPreview.style.display = 'none';
+            currentAnswerKey = '';
+        }
+    } else {
+        elements.answerKeyPreview.style.display = 'none';
+        currentAnswerKey = '';
+    }
+    validateForm();
+}
+
+// Switch between input methods
+function switchInputMethod(method) {
+    const manualTab = document.getElementById('manualTab');
+    const fileTab = document.getElementById('fileTab');
+    const manualMethod = document.getElementById('manualMethod');
+    const fileMethod = document.getElementById('fileMethod');
+    
+    if (method === 'manual') {
+        manualTab.classList.add('active');
+        fileTab.classList.remove('active');
+        manualMethod.style.display = 'block';
+        fileMethod.style.display = 'none';
+        
+        // Clear file method
+        if (answerKeyFile) {
+            removeFile('answerKeyFile');
+        }
+    } else {
+        fileTab.classList.add('active');
+        manualTab.classList.remove('active');
+        fileMethod.style.display = 'block';
+        manualMethod.style.display = 'none';
+        
+        // Clear manual input
+        elements.answerKeyText.value = '';
+        elements.answerKeyPreview.style.display = 'none';
+        currentAnswerKey = '';
+    }
+    validateForm();
+}
+
+// Display file preview for student paper
 function displayFilePreview(file, fileType) {
     const uploadArea = document.getElementById(`${fileType}Area`);
     const uploadContent = uploadArea.querySelector('.upload-content');
@@ -126,6 +237,116 @@ function displayFilePreview(file, fileType) {
     uploadArea.classList.add('has-file');
 }
 
+// Display file preview for answer key
+function displayAnswerKeyFilePreview(file, content) {
+    const uploadArea = document.getElementById('answerKeyFileArea');
+    const uploadContent = uploadArea.querySelector('.upload-content');
+    const fileInfo = document.getElementById('answerKeyFileInfo');
+    const fileContent = document.getElementById('answerKeyFileContent');
+    const fileName = document.getElementById('answerKeyFileName');
+    
+    // Hide upload content and show file info
+    uploadContent.style.display = 'none';
+    fileInfo.style.display = 'flex';
+    
+    // Set file name and content
+    fileName.textContent = file.name;
+    fileContent.textContent = content.substring(0, 500) + (content.length > 500 ? '...' : '');
+    
+    // Add visual feedback
+    uploadArea.classList.add('has-file');
+}
+
+// Parse answer key from text
+function parseAnswerKeyFromText(text) {
+    text = text.trim().toUpperCase();
+    if (!text) return null;
+    
+    let answerKey = '';
+    
+    // Format 1: "1. A, 2. C, 3. B, 4. D, 5. A"
+    if (text.includes('.') && text.includes(',')) {
+        const items = text.split(',');
+        const answers = [];
+        for (let item of items) {
+            item = item.trim();
+            if (item.includes('.')) {
+                const parts = item.split('.');
+                if (parts.length === 2) {
+                    const qNum = parts[0].trim();
+                    const answer = parts[1].trim();
+                    if (qNum && answer && /^[A-E]$/.test(answer)) {
+                        answers.push(`${qNum}. ${answer}`);
+                    }
+                }
+            }
+        }
+        if (answers.length > 0) {
+            answerKey = answers.join(', ');
+        }
+    }
+    // Format 2: "1:A, 2:C, 3:B, 4:D, 5:A"
+    else if (text.includes(':') && text.includes(',')) {
+        const items = text.split(',');
+        const answers = [];
+        for (let item of items) {
+            item = item.trim();
+            if (item.includes(':')) {
+                const parts = item.split(':');
+                if (parts.length === 2) {
+                    const qNum = parts[0].trim();
+                    const answer = parts[1].trim();
+                    if (qNum && answer && /^[A-E]$/.test(answer)) {
+                        answers.push(`${qNum}. ${answer}`);
+                    }
+                }
+            }
+        }
+        if (answers.length > 0) {
+            answerKey = answers.join(', ');
+        }
+    }
+    // Format 3: "ACBDA" (sequential answers)
+    else if (/^[A-E]+$/.test(text) && text.length <= 100) {
+        const answers = [];
+        for (let i = 0; i < text.length; i++) {
+            answers.push(`${i + 1}. ${text[i]}`);
+        }
+        answerKey = answers.join(', ');
+    }
+    
+    return answerKey || null;
+}
+
+// Update answer key preview
+function updateAnswerKeyPreview(answerKey) {
+    if (!answerKey) {
+        elements.answerKeyPreview.style.display = 'none';
+        return;
+    }
+    
+    // Show preview
+    elements.answerKeyPreview.style.display = 'block';
+    elements.previewContent.textContent = answerKey;
+    
+    // Calculate stats
+    const questions = answerKey.split(',').length;
+    const answers = answerKey.match(/[A-E]/g) || [];
+    const distribution = {};
+    answers.forEach(answer => {
+        distribution[answer] = (distribution[answer] || 0) + 1;
+    });
+    
+    const stats = Object.entries(distribution)
+        .map(([option, count]) => `${option}: ${count}`)
+        .join(' | ');
+    
+    elements.previewStats.innerHTML = `
+        <span>Total Questions: ${questions}</span>
+        <span>Distribution: ${stats}</span>
+    `;
+}
+
 // Remove file
 function removeFile(fileType) {
     const uploadArea = document.getElementById(`${fileType}Area`);
@@ -142,10 +363,12 @@ function removeFile(fileType) {
     uploadArea.classList.remove('has-file');
     
     // Reset file variables
-    if (fileType === 'cleanPaper') {
-        cleanPaperFile = null;
-    } else {
+    if (fileType === 'studentPaper') {
         studentPaperFile = null;
+    } else if (fileType === 'answerKeyFile') {
+        answerKeyFile = null;
+        currentAnswerKey = '';
+        elements.answerKeyPreview.style.display = 'none';
     }
     
     validateForm();
@@ -156,7 +379,16 @@ function setupDragAndDrop() {
     const uploadAreas = document.querySelectorAll('.upload-area');
     
     uploadAreas.forEach(area => {
-        const fileType = area.id.replace('Area', '');
+        const areaId = area.id;
+        let fileType = '';
+        
+        if (areaId === 'studentPaperArea') {
+            fileType = 'studentPaper';
+        } else if (areaId === 'answerKeyFileArea') {
+            fileType = 'answerKeyFile';
+        }
+        
+        if (!fileType) return;
         
         area.addEventListener('dragover', (e) => {
             e.preventDefault();
@@ -179,7 +411,12 @@ function setupDragAndDrop() {
             if (files.length > 0) {
                 const input = document.getElementById(fileType);
                 input.files = files;
-                handleFileSelect({ target: { files } }, fileType);
+                
+                if (fileType === 'answerKeyFile') {
+                    handleAnswerKeyFileSelect({ target: { files } });
+                } else {
+                    handleFileSelect({ target: { files } }, fileType);
+                }
             }
         });
     });
@@ -188,12 +425,13 @@ function setupDragAndDrop() {
 // Validate form inputs
 function validateForm() {
     const apiKey = elements.apiKey.value.trim();
-    const hasFiles = cleanPaperFile && studentPaperFile;
+    const hasStudentPaper = studentPaperFile !== null;
+    const hasAnswerKey = currentAnswerKey !== '';
     const totalMarks = parseFloat(elements.totalMarks.value);
     const correctMarks = parseFloat(elements.correctMarks.value);
     const wrongMarks = parseFloat(elements.wrongMarks.value);
     
-    const isValid = apiKey && hasFiles && 
+    const isValid = apiKey && hasStudentPaper && hasAnswerKey && 
                    totalMarks > 0 && correctMarks > 0 && wrongMarks >= 0;
     
     elements.gradeButton.disabled = !isValid;
@@ -227,20 +465,15 @@ async function startGrading() {
         // Reset progress steps
         resetProgressSteps();
         
-        // Step 1: Generate answer key
+        // Step 1: Evaluate student paper using provided answer key
         setStepActive('step1');
-        generatedAnswerKey = await generateAnswerKey();
+        evaluationResults = await evaluateStudentPaper();
         setStepCompleted('step1');
         
-        // Step 2: Evaluate student paper
+        // Step 2: Calculate results
         setStepActive('step2');
-        evaluationResults = await evaluateStudentPaper();
-        setStepCompleted('step2');
-        
-        // Step 3: Calculate results
-        setStepActive('step3');
         const finalResults = calculateScore(evaluationResults);
-        setStepCompleted('step3');
+        setStepCompleted('step2');
         
         // Display results
         displayResults(finalResults);
@@ -260,64 +493,12 @@ async function startGrading() {
     }
 }
 
-// Generate answer key from clean paper
-async function generateAnswerKey() {
-    const apiKey = elements.apiKey.value.trim();
-    const cleanImageBase64 = await fileToBase64(cleanPaperFile);
-    
-    const payload = {
-        contents: [{
-            parts: [
-                { text: "Generate the answer key for this question paper." },
-                { inlineData: { mimeType: "image/jpeg", data: cleanImageBase64 } }
-            ]
-        }],
-        systemInstruction: {
-            parts: [{
-                text: `You are an expert AI assistant specialized in analyzing educational documents and exams.
-Your task is to analyze the provided image of a multiple-choice question paper and determine the correct answer for each question.
-
-Your instructions are:
-1. Read each question carefully.
-2. Determine the correct option (e.g., A, B, C, D) for every question on the paper.
-3. Return ONLY a single string containing the complete answer key.
-4. The format must be a comma-separated list of question numbers followed by their correct answers.
-
-Example of the required output format:
-'1. A, 2. C, 3. B, 4. D, 5. A'
-
-Do not include any other text, explanations, code blocks (like \`\`\`json), or introductory phrases. Your entire response must be just the answer key string.`
-            }]
-        }
-    };
-    
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-    });
-    
-    if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(`API Error: ${errorData.error?.message || 'Unknown error'}`);
-    }
-    
-    const data = await response.json();
-    const answerKey = data.candidates[0].content.parts[0].text.trim();
-    
-    if (!answerKey) {
-        throw new Error('Failed to generate answer key from the clean paper');
-    }
-    
-    return answerKey;
-}
-
-// Evaluate student paper
+// Evaluate student paper using provided answer key
 async function evaluateStudentPaper() {
     const apiKey = elements.apiKey.value.trim();
     const studentImageBase64 = await fileToBase64(studentPaperFile);
     
-    const userPrompt = `Please evaluate the provided question paper image using the following answer key:\n\n${generatedAnswerKey}`;
+    const userPrompt = `Please evaluate the provided question paper image using the following answer key:\n\n${currentAnswerKey}`;
     
     const payload = {
         contents: [{
@@ -432,14 +613,17 @@ function displayResults(results) {
     elements.resultsSection.style.display = 'block';
     elements.progressSection.style.display = 'none';
     
+    // Get current total marks value
+    const totalMarks = elements.totalMarks.value;
+    
     // Update score summary
-    document.getElementById('finalScore').textContent = `${results.score.toFixed(2)}/${elements.totalMarks.value}`;
+    document.getElementById('finalScore').textContent = `${results.score.toFixed(2)}/${totalMarks}`;
     document.getElementById('correctCount').textContent = results.correctCount;
     document.getElementById('wrongCount').textContent = results.wrongCount;
     document.getElementById('unansweredCount').textContent = results.unansweredCount;
     
-    // Display answer key
-    document.getElementById('answerKeyDisplay').textContent = generatedAnswerKey;
+    // Display answer key used
+    document.getElementById('answerKeyDisplay').textContent = currentAnswerKey;
     
     // Populate detailed results table
     const tbody = document.getElementById('resultsTableBody');
@@ -467,7 +651,7 @@ function displayResults(results) {
 
 // Progress step management
 function resetProgressSteps() {
-    const steps = ['step1', 'step2', 'step3'];
+    const steps = ['step1', 'step2'];
     steps.forEach(stepId => {
         const step = document.getElementById(stepId);
         step.classList.remove('active', 'completed');
@@ -507,7 +691,7 @@ function exportResults() {
             correctMarks: elements.correctMarks.value,
             wrongMarks: elements.wrongMarks.value
         },
-        answerKey: generatedAnswerKey,
+        answerKey: currentAnswerKey,
         summary: {
             finalScore: results.score,
             correctCount: results.correctCount,

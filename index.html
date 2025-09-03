@@ -57,32 +57,84 @@
                 </div>
             </section>
 
-            <!-- File Upload Section -->
-            <section class="upload-section">
-                <h2><i class="fas fa-upload"></i> Upload Question Papers</h2>
-                <div class="upload-grid">
-                    <!-- Clean Paper Upload -->
-                    <div class="upload-area" id="cleanPaperArea">
-                        <div class="upload-content">
-                            <i class="fas fa-file-image"></i>
-                            <h3>Clean Question Paper</h3>
-                            <p>Upload the unmarked answer key image</p>
-                            <input type="file" id="cleanPaper" accept="image/*" hidden>
-                            <button type="button" class="upload-btn" onclick="document.getElementById('cleanPaper').click()">
-                                Choose File
+            <!-- Answer Key Section -->
+            <section class="answer-key-section">
+                <h2><i class="fas fa-key"></i> Answer Key</h2>
+                <div class="answer-key-input">
+                    <div class="input-method-selector">
+                        <div class="method-tabs">
+                            <button type="button" class="method-tab active" id="manualTab" onclick="switchInputMethod('manual')">
+                                <i class="fas fa-keyboard"></i>
+                                Manual Input
+                            </button>
+                            <button type="button" class="method-tab" id="fileTab" onclick="switchInputMethod('file')">
+                                <i class="fas fa-file-upload"></i>
+                                Upload File
                             </button>
                         </div>
-                        <div class="file-info" id="cleanPaperInfo" style="display: none;">
-                            <img id="cleanPaperPreview" alt="Clean paper preview">
-                            <div class="file-details">
-                                <span class="file-name" id="cleanPaperName"></span>
-                                <button type="button" class="remove-file" onclick="removeFile('cleanPaper')">
-                                    <i class="fas fa-times"></i>
-                                </button>
+                    </div>
+                    
+                    <!-- Manual Input Method -->
+                    <div class="input-method" id="manualMethod">
+                        <div class="manual-input-container">
+                            <label for="answerKeyText">
+                                <i class="fas fa-edit"></i>
+                                Enter Answer Key
+                            </label>
+                            <textarea id="answerKeyText" 
+                                placeholder="Enter answer key in format: 1. A, 2. C, 3. B, 4. D, 5. A&#10;or&#10;1:A, 2:C, 3:B, 4:D, 5:A&#10;or&#10;ACBDA (for questions 1-5)"
+                                rows="4"></textarea>
+                            <div class="input-help">
+                                <p><strong>Supported formats:</strong></p>
+                                <ul>
+                                    <li><code>1. A, 2. C, 3. B, 4. D, 5. A</code></li>
+                                    <li><code>1:A, 2:C, 3:B, 4:D, 5:A</code></li>
+                                    <li><code>ACBDA</code> (sequential answers for questions 1-5)</li>
+                                </ul>
                             </div>
                         </div>
                     </div>
+                    
+                    <!-- File Upload Method -->
+                    <div class="input-method" id="fileMethod" style="display: none;">
+                        <div class="upload-area" id="answerKeyFileArea">
+                            <div class="upload-content">
+                                <i class="fas fa-file-text"></i>
+                                <h3>Upload Answer Key File</h3>
+                                <p>Upload a text file containing the answer key</p>
+                                <input type="file" id="answerKeyFile" accept=".txt,.csv" hidden>
+                                <button type="button" class="upload-btn" onclick="document.getElementById('answerKeyFile').click()">
+                                    Choose File
+                                </button>
+                            </div>
+                            <div class="file-info" id="answerKeyFileInfo" style="display: none;">
+                                <div class="file-preview">
+                                    <i class="fas fa-file-text"></i>
+                                    <div class="file-content" id="answerKeyFileContent"></div>
+                                </div>
+                                <div class="file-details">
+                                    <span class="file-name" id="answerKeyFileName"></span>
+                                    <button type="button" class="remove-file" onclick="removeFile('answerKeyFile')">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Answer Key Preview -->
+                    <div class="answer-key-preview" id="answerKeyPreview" style="display: none;">
+                        <h3><i class="fas fa-eye"></i> Answer Key Preview</h3>
+                        <div class="preview-content" id="previewContent"></div>
+                        <div class="preview-stats" id="previewStats"></div>
+                    </div>
+                </div>
+            </section>
 
+            <!-- File Upload Section -->
+            <section class="upload-section">
+                <h2><i class="fas fa-upload"></i> Upload Student's Answer Paper</h2>
+                <div class="upload-container">
                     <!-- Student Paper Upload -->
                     <div class="upload-area" id="studentPaperArea">
                         <div class="upload-content">
@@ -120,11 +172,11 @@
                 <div class="progress-container">
                     <div class="progress-step" id="step1">
                         <div class="step-indicator">
-                            <i class="fas fa-key"></i>
+                            <i class="fas fa-search"></i>
                         </div>
                         <div class="step-content">
-                            <h3>Generating Answer Key</h3>
-                            <p>Analyzing clean paper to create answer key...</p>
+                            <h3>Evaluating Student Paper</h3>
+                            <p>Comparing student answers with provided answer key...</p>
                         </div>
                         <div class="step-status">
                             <i class="fas fa-spinner fa-spin"></i>
@@ -132,19 +184,6 @@
                     </div>
                     
                     <div class="progress-step" id="step2">
-                        <div class="step-indicator">
-                            <i class="fas fa-search"></i>
-                        </div>
-                        <div class="step-content">
-                            <h3>Evaluating Student Paper</h3>
-                            <p>Comparing student answers with answer key...</p>
-                        </div>
-                        <div class="step-status">
-                            <i class="fas fa-clock"></i>
-                        </div>
-                    </div>
-                    
-                    <div class="progress-step" id="step3">
                         <div class="step-indicator">
                             <i class="fas fa-chart-bar"></i>
                         </div>
@@ -191,7 +230,7 @@
 
                 <!-- Answer Key Display -->
                 <div class="answer-key-section">
-                    <h3><i class="fas fa-key"></i> Generated Answer Key</h3>
+                    <h3><i class="fas fa-key"></i> Answer Key Used</h3>
                     <div class="answer-key-display" id="answerKeyDisplay"></div>
                 </div>
 
